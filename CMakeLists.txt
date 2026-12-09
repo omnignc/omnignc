@@ -43,6 +43,7 @@ set(OMNIGNC_CORE_WARN_FLAGS
 add_library(omnignc_core STATIC
   core/tracer.cpp
   core/ahrs.cpp
+  core/pid.cpp
 )
 target_include_directories(omnignc_core PUBLIC
   "${CMAKE_CURRENT_SOURCE_DIR}/include"
@@ -109,6 +110,7 @@ if(OMNIGNC_BUILD_TESTS)
       test/unit/test_primitives.cpp
       test/unit/test_seqlock_tsan.cpp
       test/unit/test_filter.cpp
+      test/unit/test_pid.cpp
       test/integration/test_ahrs_backend_parity.cpp
       test/safety_invariants/test_boot_disarm.cpp
       test/safety_invariants/test_ahrs_gimbal_lock.cpp
