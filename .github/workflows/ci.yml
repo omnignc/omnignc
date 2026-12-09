@@ -84,9 +84,10 @@ jobs:
           "$AVR_BIN/avr-gcc" -mmcu=atmega328p -DF_CPU=16000000UL -std=gnu11 -Os -flto -ffunction-sections -fdata-sections -Wall -Wextra -Werror -I. -c hal/avr/hal_avr.c -o build-avr/hal_avr.o
           "$AVR_BIN/avr-g++" -mmcu=atmega328p -DF_CPU=16000000UL -DOMNIGNC_TARGET_AVR_NANO=1 $COMMON_CXX -c hal/avr/board_validate.cpp -o build-avr/board_validate.o
           "$AVR_BIN/avr-g++" -mmcu=atmega328p -DF_CPU=16000000UL -DOMNIGNC_PROFILE_MINIMAL_STAB=1 $COMMON_CXX -c core/ahrs.cpp -o build-avr/ahrs.o
+          "$AVR_BIN/avr-g++" -mmcu=atmega328p -DF_CPU=16000000UL -DOMNIGNC_PROFILE_MINIMAL_STAB=1 $COMMON_CXX -c core/pid.cpp -o build-avr/pid.o
           "$AVR_BIN/avr-g++" -mmcu=atmega328p -DF_CPU=16000000UL $COMMON_CXX -c core/tracer.cpp -o build-avr/tracer.o
           "$AVR_BIN/avr-g++" -mmcu=atmega328p -DF_CPU=16000000UL $COMMON_CXX -c src/main.cpp -o build-avr/main.o
-          "$AVR_BIN/avr-g++" -mmcu=atmega328p -Os -flto -Wl,--gc-sections build-avr/hal_avr.o build-avr/board_validate.o build-avr/ahrs.o build-avr/tracer.o build-avr/main.o -o build-avr/avr_nano.elf
+          "$AVR_BIN/avr-g++" -mmcu=atmega328p -Os -flto -Wl,--gc-sections build-avr/hal_avr.o build-avr/board_validate.o build-avr/ahrs.o build-avr/pid.o build-avr/tracer.o build-avr/main.o -o build-avr/avr_nano.elf
           python3 scripts/check_size.py --elf build-avr/avr_nano.elf --flash-limit 3072 --ram-limit 200 --size-cmd "$AVR_BIN/avr-size" --nm-cmd "$AVR_BIN/avr-nm"
           "$AVR_BIN/avr-g++" -mmcu=atmega2560 -DF_CPU=16000000UL -DOMNIGNC_TARGET_AVR_MEGA2560=1 $COMMON_CXX -c hal/avr/board_validate.cpp -o build-avr/board_validate_mega.o
 
@@ -106,6 +107,7 @@ jobs:
           arm-none-eabi-gcc -mcpu=cortex-m0plus -mthumb -std=gnu11 -Os -ffunction-sections -fdata-sections -Wall -Wextra -Werror -I. -c hal/rp2040/hal_rp2040.c -o build-rp2040/hal_rp2040.o
           arm-none-eabi-g++ $COMMON_CXX -DOMNIGNC_TARGET_RP2040_CONNECT=1 -c hal/rp2040/board_validate.cpp -o build-rp2040/board_validate.o
           arm-none-eabi-g++ $COMMON_CXX -c core/ahrs.cpp -o build-rp2040/ahrs.o
+          arm-none-eabi-g++ $COMMON_CXX -c core/pid.cpp -o build-rp2040/pid.o
           arm-none-eabi-g++ $COMMON_CXX -c core/tracer.cpp -o build-rp2040/tracer.o
           arm-none-eabi-g++ $COMMON_CXX -c src/main.cpp -o build-rp2040/main.o
-          arm-none-eabi-ar rcs build-rp2040/libomnignc_rp2040.a build-rp2040/hal_rp2040.o build-rp2040/board_validate.o build-rp2040/ahrs.o build-rp2040/tracer.o build-rp2040/main.o
+          arm-none-eabi-ar rcs build-rp2040/libomnignc_rp2040.a build-rp2040/hal_rp2040.o build-rp2040/board_validate.o build-rp2040/ahrs.o build-rp2040/pid.o build-rp2040/tracer.o build-rp2040/main.o
