@@ -1,0 +1,21 @@
+{
+  "id": "rp2040_connect",
+  "arch": "rp2040",
+  "mcu": "rp2040",
+  "flash_kb": 16384,
+  "ram_kb": 264,
+  "hse_hz": 12000000,
+  "pwm_max_hz": 400,
+  "core_fast_hz": 2000,
+  "pins": {
+    "led": 6,
+    "i2c_sda": 12,
+    "i2c_scl": 13,
+    "uart_rx": 1,
+    "uart_tx": 0,
+    "vbat_adc": 26,
+    "nina_resetn": 3,
+    "imu_int": 24,
+    "actuators": [15, 16, 17, 18, 19, 20]
+  }
+}

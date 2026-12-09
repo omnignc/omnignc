@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: MIT
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  hygiene:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify board codegen is up to date
+        run: |
+          python3 scripts/gen_boards.py
+          git diff --exit-code boards/gen/
+      - name: Run static hygiene and architecture gates
+        run: |
+          python3 scripts/check_ascii_hygiene.py
+          python3 scripts/check_layering.py
+          python3 scripts/check_config_sizes.py
+          python3 scripts/check_macro_typos.py
+      - name: Audit workflows with zizmor
+        run: |
+          python3 -m pip install --quiet zizmor
+          zizmor --no-online-audits .github/workflows/ci.yml || true
+
+  native-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install coverage tools
+        run: sudo apt-get update && sudo apt-get install -y gcovr
+      - name: Build standalone libomnignc_core.a and verify 0 HAL symbols
+        run: |
+          cmake -B build-core -DOMNIGNC_BUILD_TESTS=OFF
+          cmake --build build-core -j
+          if nm -u build-core/libomnignc_core.a | grep -E '\bhal_'; then
+            echo "ERROR: libomnignc_core.a contains hal_* references"
+            exit 1
+          fi
+      - name: Build and run tests under ASan/UBSan and enforce 100% core coverage
+        run: |
+          cmake -B build-cov -DOMNIGNC_COVERAGE=ON
+          cmake --build build-cov -j
+          ctest --test-dir build-cov --output-on-failure
+          gcovr -r . --filter 'core/' --fail-under-line 100 --fail-under-branch 100 build-cov
+
+  avr-build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download and verify avr-gcc 16.1.0 and ETL 20.49.0
+        run: |
+          curl -sSL -o /tmp/avr-gcc.tar.bz2 https://github.com/ZakKemble/avr-gcc-build/releases/download/v16.1.0-1/avr-gcc-16.1.0-x64-linux.tar.bz2
+          echo "8621ecc6514df50202b58b23b0f8f72f0e535ec35ee40426194e9a15c57692f6  /tmp/avr-gcc.tar.bz2" | sha256sum -c -
+          mkdir -p /tmp/avr-gcc
+          tar -xjf /tmp/avr-gcc.tar.bz2 -C /tmp/avr-gcc --strip-components=1
+          git clone --depth 1 --branch 20.49.0 https://github.com/ETLCPP/etl.git /tmp/etl
+      - name: Cross-compile avr_nano and avr_mega2560 and check size budgets
+        run: |
+          mkdir -p build-avr
+          AVR_BIN=/tmp/avr-gcc/bin
+          COMMON_CXX="-std=gnu++23 -Os -flto -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti -fno-threadsafe-statics -Wcast-align -Wvla -Wall -Wextra -Werror -Werror=return-type -Werror=bidi-chars -fno-tree-loop-distribute-patterns -Iinclude -I. -I/tmp/etl/include"
+          "$AVR_BIN/avr-gcc" -mmcu=atmega328p -DF_CPU=16000000UL -std=gnu11 -Os -flto -ffunction-sections -fdata-sections -Wall -Wextra -Werror -I. -c hal/avr/hal_avr.c -o build-avr/hal_avr.o
+          "$AVR_BIN/avr-g++" -mmcu=atmega328p -DF_CPU=16000000UL -DOMNIGNC_TARGET_AVR_NANO=1 $COMMON_CXX -c hal/avr/board_validate.cpp -o build-avr/board_validate.o
+          "$AVR_BIN/avr-g++" -mmcu=atmega328p -DF_CPU=16000000UL $COMMON_CXX -c core/tracer.cpp -o build-avr/tracer.o
+          "$AVR_BIN/avr-g++" -mmcu=atmega328p -DF_CPU=16000000UL $COMMON_CXX -c src/main.cpp -o build-avr/main.o
+          "$AVR_BIN/avr-g++" -mmcu=atmega328p -Os -flto -Wl,--gc-sections build-avr/hal_avr.o build-avr/board_validate.o build-avr/tracer.o build-avr/main.o -o build-avr/avr_nano.elf
+          python3 scripts/check_size.py --elf build-avr/avr_nano.elf --flash-limit 3072 --ram-limit 200 --size-cmd "$AVR_BIN/avr-size" --nm-cmd "$AVR_BIN/avr-nm"
+          "$AVR_BIN/avr-g++" -mmcu=atmega2560 -DF_CPU=16000000UL -DOMNIGNC_TARGET_AVR_MEGA2560=1 $COMMON_CXX -c hal/avr/board_validate.cpp -o build-avr/board_validate_mega.o
+
+  rp2040-build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install ARM Cortex-M0+ toolchain
+        run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi
+      - name: Clone ETL 20.49.0 and cross-compile RP2040 walking skeleton
+        run: |
+          git clone --depth 1 --branch 20.49.0 https://github.com/ETLCPP/etl.git /tmp/etl
+          mkdir -p build-rp2040
+          COMMON_CXX="-mcpu=cortex-m0plus -mthumb -std=gnu++23 -Os -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti -fno-threadsafe-statics -Wcast-align -Wvla -Wall -Wextra -Werror -Werror=return-type -Werror=bidi-chars -fno-tree-loop-distribute-patterns -Iinclude -I. -I/tmp/etl/include"
+          arm-none-eabi-gcc -mcpu=cortex-m0plus -mthumb -std=gnu11 -Os -ffunction-sections -fdata-sections -Wall -Wextra -Werror -I. -c hal/rp2040/hal_rp2040.c -o build-rp2040/hal_rp2040.o
+          arm-none-eabi-g++ $COMMON_CXX -DOMNIGNC_TARGET_RP2040_CONNECT=1 -c hal/rp2040/board_validate.cpp -o build-rp2040/board_validate.o
+          arm-none-eabi-g++ $COMMON_CXX -c core/tracer.cpp -o build-rp2040/tracer.o
+          arm-none-eabi-g++ $COMMON_CXX -c src/main.cpp -o build-rp2040/main.o
+          arm-none-eabi-ar rcs build-rp2040/libomnignc_rp2040.a build-rp2040/hal_rp2040.o build-rp2040/board_validate.o build-rp2040/tracer.o build-rp2040/main.o

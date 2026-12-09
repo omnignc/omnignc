@@ -1,0 +1,24 @@
+{
+  "name": "OmniGNC",
+  "version": "0.1.0",
+  "description": "Clean-room freestanding C++23 Guidance, Navigation & Control library and firmware for low-spec MCUs.",
+  "keywords": [
+    "gnc",
+    "flight-controller",
+    "robotics",
+    "embedded",
+    "avr",
+    "rp2040",
+    "cpp23"
+  ],
+  "license": "MIT",
+  "frameworks": "*",
+  "platforms": "*",
+  "dependencies": {
+    "etlcpp/Embedded Template Library": "==20.49.0"
+  },
+  "build": {
+    "includeDir": ".",
+    "srcDir": "core"
+  }
+}

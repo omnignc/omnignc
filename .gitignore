@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MIT
+build*/
+.pio/
+.cache/
+__pycache__/
+*.pyc
+*.o
+*.a
+*.elf
+*.hex
+*.bin
+*.uf2
+*.gcda
+*.gcno
+*.gcov
+coverage/
+.venv/
+.DS_Store
