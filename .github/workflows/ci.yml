@@ -61,7 +61,7 @@ jobs:
         run: |
           cmake -B build-tsan -DOMNIGNC_TSAN=ON
           cmake --build build-tsan -j
-          ctest --test-dir build-tsan --output-on-failure
+          setarch "$(uname -m)" -R ctest --test-dir build-tsan --output-on-failure
 
   avr-build:
     runs-on: ubuntu-24.04
