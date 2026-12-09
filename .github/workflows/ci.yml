@@ -57,6 +57,11 @@ jobs:
           cmake --build build-cov -j
           ctest --test-dir build-cov --output-on-failure
           gcovr -r . --filter 'core/' --fail-under-line 100 --fail-under-branch 100 build-cov
+      - name: Build and run Seqlock concurrency suite under TSan
+        run: |
+          cmake -B build-tsan -DOMNIGNC_TSAN=ON
+          cmake --build build-tsan -j
+          setarch "$(uname -m)" -R ctest --test-dir build-tsan --output-on-failure
 
   avr-build:
     runs-on: ubuntu-24.04
